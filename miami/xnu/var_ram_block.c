@@ -13,12 +13,22 @@
 #include <sys/disk.h>
 #include <sys/errno.h>
 #include <sys/proc.h>
+#include <sys/mount.h>
+#include <sys/vnode.h>
 #include <miscfs/devfs/devfs.h>
 #include <kern/kalloc.h>
+#include <kern/thread.h>
+#include <kern/sched_prim.h>
 #include "var_template.h"
 
 #define VAR_SECTOR 512u
 #define VAR_MAX_IO (1024u * 1024u)
+#define VAR_STATS_SECONDS 30u
+#define VAR_DEVICE_PATH "/dev/miamivar0"
+
+/* Kernel globals (osfmk vm_resident.c, bsd kern_memorystatus.c). */
+extern unsigned int vm_page_free_count;
+extern unsigned int memorystatus_level;
 
 static struct {
 	uint8_t *base;
@@ -111,6 +121,56 @@ static const struct bdevsw var_block_bdevsw = {
 	.d_dump = eno_dump, .d_psize = var_block_psize, .d_type = D_DISK,
 };
 
+/*
+ * Diagnostics only: every VAR_STATS_SECONDS print free memory, the
+ * memorystatus level (percent of memory available) and the free space of the
+ * mounted /private/var, so memory pressure or a full /var shows on the console.
+ */
+struct var_stats {
+	bool found;
+	uint64_t free_bytes, total_bytes;
+};
+
+static int
+var_stats_callout(mount_t mp, void *arg)
+{
+	struct var_stats *st = arg;
+	struct vfsstatfs *sf = vfs_statfs(mp);
+
+	if (strncmp(sf->f_mntfromname, VAR_DEVICE_PATH, sizeof(sf->f_mntfromname)) != 0) {
+		return VFS_RETURNED;
+	}
+	(void)vfs_update_vfsstat(mp, vfs_context_kernel(), VFS_KERNEL_EVENT);
+	st->found = true;
+	st->free_bytes = sf->f_bfree * (uint64_t)sf->f_bsize;
+	st->total_bytes = sf->f_blocks * (uint64_t)sf->f_bsize;
+	return VFS_RETURNED_DONE;
+}
+
+static void
+var_stats_thread(void *arg __unused, wait_result_t wr __unused)
+{
+	uint64_t min_free = UINT64_MAX;
+
+	for (;;) {
+		struct var_stats st = { 0 };
+		uint64_t free_mem = (uint64_t)vm_page_free_count * PAGE_SIZE;
+
+		(void)vfs_iterate(0, var_stats_callout, &st);
+		if (st.found) {
+			if (st.free_bytes < min_free) min_free = st.free_bytes;
+			printf("MIAMI MEM: free %llu MiB, level %u%%; /var free %llu of %llu MiB (min %llu MiB)\n",
+			    free_mem >> 20, memorystatus_level, st.free_bytes >> 20, st.total_bytes >> 20,
+			    min_free >> 20);
+		} else {
+			printf("MIAMI MEM: free %llu MiB, level %u%%; /var not mounted\n",
+			    free_mem >> 20, memorystatus_level);
+		}
+		assert_wait_timeout((event_t)&vb, THREAD_UNINT, VAR_STATS_SECONDS, NSEC_PER_SEC);
+		thread_block(THREAD_CONTINUE_NULL);
+	}
+}
+
 int
 miami_var_block_start(void)
 {
@@ -147,6 +207,12 @@ miami_var_block_start(void)
 	}
 	printf("MIAMI VAR: writable RAM /dev/miamivar0 registered (%u MiB, %u template runs)\n",
 	    MIAMI_VAR_IMAGE_BYTES >> 20, MIAMI_VAR_RUNS);
+	thread_t stats;
+	if (kernel_thread_start(var_stats_thread, NULL, &stats) == KERN_SUCCESS) {
+		thread_deallocate(stats);
+	} else {
+		printf("MIAMI VAR: could not start memory statistics\n");
+	}
 	return 0;
 bad_template:
 	printf("MIAMI VAR: template invalid\n");

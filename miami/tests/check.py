@@ -86,7 +86,7 @@ def check(dtc, live_fdt=None):
         copied[9] = b'X'
         assert library.miami_copy_matches(copied, reference, 6, 10) == -3
         assert library.miami_copy_matches(copied, reference, 11, 10) == -1
-        assert library.miami_copy_matches(copied, reference, 0, 0x40000000) == -1
+        assert library.miami_copy_matches(copied, reference, 0, 0xc0000000) == -1
         kernel = temp / 'SYNTHETIC-NOT-XNU.macho'
         kernel.write_bytes(fixture_kernel())
         packed = temp / 'fixture.bin'
@@ -104,7 +104,7 @@ def check(dtc, live_fdt=None):
         assert not accepts(valid[:adt_off + adt_size - 1])
         mutations = [(0, '<8s', b'SWEETXNU'), (12, '<I', 65), (0x38, '<Q', 0x9c000000),
                      (0x40, '<Q', 0xffffffffffffffff), (0x20, '<Q', len(valid) + 8),
-                     (0x18, '<Q', 0xfffffe00f0000000), (0x2a8 + 8, '<Q', 0x40000000),
+                     (0x18, '<Q', 0xfffffe00f0000000), (0x2a8 + 8, '<Q', 0xc0000000),
                      (0x2a8 + 16, '<Q', len(valid) + 8), (0x2a8 + 24, '<Q', 0x8000)]
         for offset, fmt, value in mutations:
             bad = bytearray(valid)

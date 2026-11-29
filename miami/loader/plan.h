@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #define MIAMI_RAM_BASE 0x180000000ULL
-#define MIAMI_RAM_SIZE 0x3ff00000ULL
+#define MIAMI_RAM_SIZE 0xbff00000ULL
 #define MIAMI_PANIC_SIZE 0x100000ULL
 #define MIAMI_PAGE 0x4000ULL
 #define MIAMI_MAX_SEGS 64

@@ -126,8 +126,10 @@ memreserve and dynamic RAM reservations, plus current Image/FDT/initrd overlap.
 There is no storage driver, CPU_ON call or reset write. The payload is embedded
 in the Image, avoiding reliance on an untested ABL initrd transfer.
 
-Kernel RAM is initially [0x180000000,0x1bff00000), with the following 1 MiB
-reserved for panic logging. The live FDT permits this carve-out. Image 0004's
+Kernel RAM was initially [0x180000000,0x1bff00000). Since 0066 it is
+[0x180000000,0x23ff00000) (3 GiB minus 1 MiB, as iPhone10,3), with the
+following 1 MiB reserved for panic logging; the live FDT has no reservation
+in the 4 GiB upper bank. The live FDT permits this carve-out. Image 0004's
 XNU console and VM bootstrap output establish execution using this bank;
 they do not establish a comprehensive RAM test. Probe V5 tested only private
 memory inside its loaded Image. Kernel bring-up remains experimental.

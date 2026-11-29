@@ -13,7 +13,8 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 import adt
 
-RAM_BASE, RAM_TOTAL, PANIC_SIZE = 0x180000000, 0x40000000, 0x100000
+# 3 GiB of the 4 GiB upper bank (as iPhone10,3), with the last 1 MiB for the panic log.
+RAM_BASE, RAM_TOTAL, PANIC_SIZE = 0x180000000, 0xc0000000, 0x100000
 RAM_SIZE = RAM_TOTAL - PANIC_SIZE
 SOC_BASE = 0x01000000
 UFS_BASE, UFS_SIZE = 0x04804000, 0x20000

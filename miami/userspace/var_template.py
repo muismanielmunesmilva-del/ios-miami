@@ -22,7 +22,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-IMAGE_BYTES = 128 * 1024 * 1024
+IMAGE_BYTES = 512 * 1024 * 1024
 BLOCK = 4096
 MOBILE = 501
 
